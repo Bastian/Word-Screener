@@ -29,6 +29,8 @@
 		padding: 0.3rem 0.6rem; border-radius: 0.4rem; cursor: pointer;
 	}
 	nav button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+	header a.github { margin-left: auto; color: var(--muted); font-size: 0.85rem; text-decoration: none; }
+	header a.github:hover { color: var(--text); text-decoration: underline; }
 	#card {
 		background: var(--card); border: 1px solid var(--border); border-radius: 1rem;
 		margin-top: 1.5rem; padding: 2rem 1.5rem; min-height: 14rem;
@@ -88,6 +90,7 @@
 		<button id="tab-collected">Collected</button>
 		<button id="tab-data">Data</button>
 	</nav>
+	<a class="github" href="https://github.com/Bastian/Word-Screener" target="_blank" rel="noopener">GitHub</a>
 </header>
 
 <main id="view-screen">
