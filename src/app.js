@@ -194,6 +194,7 @@ function renderStats() {
 	const known = ds.filter((d) => d.s === 'known').length;
 	const ignored = ds.filter((d) => d.s === 'ignored').length;
 	const peeked = ds.filter((d) => d.r).length;
+	renderBands();
 	$('stats').innerHTML = `
 		<tr><td>Pool</td><td>${total.toLocaleString()} words (Pknown ≥ 0.90)</td></tr>
 		<tr><td>Screened</td><td>${done.toLocaleString()} (${((done / total) * 100).toFixed(1)}%)</td></tr>
@@ -202,6 +203,29 @@ function renderStats() {
 		<tr><td>Ignored</td><td>${ignored.toLocaleString()}</td></tr>
 		<tr><td>Revealed before deciding</td><td>${peeked.toLocaleString()}</td></tr>
 		<tr><td>Text coverage of screened words</td><td>${((freqDone / freqTotal) * 100).toFixed(2)}%</td></tr>`;
+}
+
+const BAND_LABELS = ['< 2.0', '2.0–2.5', '2.5–3.0', '3.0–3.5', '3.5–4.0', '4.0–4.5', '4.5–5.0', '≥ 5.0'];
+
+// per-band screening stats and the P(unknown) estimate driving the draw
+function renderBands() {
+	const pu = bandPUnknown(words, state.decisions);
+	const poolN = new Array(BAND_LABELS.length).fill(0);
+	const seen = new Array(BAND_LABELS.length).fill(0);
+	const unknown = new Array(BAND_LABELS.length).fill(0);
+	for (const w of words) {
+		poolN[w.band]++;
+		const d = state.decisions[w.word];
+		if (!d || d.s === 'ignored') continue;
+		seen[w.band]++;
+		if (d.s === 'unknown') unknown[w.band]++;
+	}
+	$('bands').innerHTML =
+		'<tr><th>Zipf band</th><th>Words</th><th>Screened</th><th>Unknown</th><th>est. P(unknown)</th></tr>' +
+		BAND_LABELS.map((label, b) =>
+			`<tr><td>${label}</td><td>${poolN[b].toLocaleString()}</td><td>${seen[b].toLocaleString()}</td>` +
+			`<td>${unknown[b].toLocaleString()}</td><td>${(pu[b] * 100).toFixed(1)}%</td></tr>`
+		).join('');
 }
 
 function exportState() {

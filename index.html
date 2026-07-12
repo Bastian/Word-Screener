@@ -70,9 +70,11 @@
 	ul.words .peeked { color: var(--accent); }
 	details { margin-bottom: 2rem; }
 	summary { cursor: pointer; color: var(--muted); margin-bottom: 0.5rem; }
-	table#stats { border-collapse: collapse; margin: 1.25rem 0; }
-	table#stats td { padding: 0.35rem 1.5rem 0.35rem 0; color: var(--muted); }
-	table#stats td:last-child { color: var(--text); }
+	table#stats, table#bands { border-collapse: collapse; margin: 1.25rem 0; }
+	table#stats td, table#bands td, table#bands th { padding: 0.35rem 1.5rem 0.35rem 0; color: var(--muted); }
+	table#stats td:last-child, table#bands td:last-child { color: var(--text); }
+	table#bands th { text-align: left; font-weight: 600; }
+	h2 { font-size: 1rem; margin: 1.5rem 0 0; }
 	.danger { border-color: var(--red) !important; color: var(--red) !important; }
 	label.filebtn { display: inline-block; }
 	label.filebtn input { display: none; }
@@ -120,6 +122,19 @@
 
 <main id="view-data" hidden>
 	<table id="stats"></table>
+	<h2>Frequency bands</h2>
+	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
+		Words are drawn with probability proportional to frequency<sup>1.25</sup> ×
+		estimated chance that <em>you</em> don’t know them. The estimate below starts
+		from a typical-learner prior and is updated by your answers per band.
+	</p>
+	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
+		Zipf measures how common a word is: one point = 10× more frequent.
+		Zipf&nbsp;5 ≈ 100× per million words (<em>water</em>), Zipf&nbsp;4 ≈ 10×
+		per million (<em>jewelry</em>), Zipf&nbsp;3 ≈ 1× per million
+		(<em>armpit</em>), Zipf&nbsp;2 ≈ once per 10&nbsp;million (<em>osmosis</em>).
+	</p>
+	<table id="bands"></table>
 	<div class="actions">
 		<button id="btn-export">Export backup</button>
 		<label class="filebtn actions"><button onclick="this.parentNode.querySelector('input').click()">Import backup</button><input type="file" id="import-file" accept="application/json"></label>
@@ -127,7 +142,7 @@
 	</div>
 	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
 		Progress lives in this browser’s localStorage — use export/import to move it
-		between devices. Draw order is random, weighted by frequency.
+		between devices.
 	</p>
 	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
 		Word pool (words with Pknown ≥ 0.90, incl. SUBTLEX-US Zipf frequencies):
@@ -31203,13 +31218,30 @@ multifactorial 1.292
 discography 1.292
 multicenter 1.292`;
 // Pure logic, shared between the built page and test.js.
+//
+// Adaptive draw: a word's probability is proportional to
+//   frequency^FREQ_EXP × P(unknown)
+// i.e. the expected value of showing it (how often the user will encounter
+// the word, times how likely it is to be a gap), with an extra bias toward
+// frequent words. P(unknown) is estimated per frequency band from the user's
+// own answers, so the draw order calibrates itself to their level.
 
-// Draw order: probability proportional to frequency^WEIGHT_EXP.
-// 1.0 = true frequency (top words dominate early), 0 = uniform shuffle.
-const WEIGHT_EXP = 0.5;
+// 1.0 = plain expected value. Raising it finds high-frequency gaps sooner at
+// the cost of fewer total finds per session; 1.5 noticeably starves sessions.
+const FREQ_EXP = 1.25;
 
-function weight(zipf) {
-	return Math.pow(10, zipf * WEIGHT_EXP);
+// band boundaries on the Zipf scale; band 0 is zipf < 2, band 7 is zipf >= 5
+const BAND_EDGES = [2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+// prior P(unknown) per band: a typical intermediate learner (logistic around
+// Zipf 3.5). Only shapes the cold start — fades after PRIOR_STRENGTH answers.
+const BAND_PRIOR = [0.98, 0.94, 0.84, 0.64, 0.36, 0.16, 0.06, 0.012];
+const PRIOR_STRENGTH = 20;
+
+function bandOf(zipf) {
+	let b = 0;
+	while (b < BAND_EDGES.length && zipf >= BAND_EDGES[b]) b++;
+	return b;
 }
 
 // One entry per line: "word zipf", pre-sorted by zipf descending.
@@ -31220,19 +31252,36 @@ function parseData(text) {
 		.map((line) => {
 			const i = line.lastIndexOf(' ');
 			const zipf = Number(line.slice(i + 1));
-			return { word: line.slice(0, i), zipf, w: weight(zipf) };
+			return { word: line.slice(0, i), zipf, band: bandOf(zipf), fw: Math.pow(10, zipf * FREQ_EXP) };
 		});
+}
+
+// Smoothed share of "unknown" answers per band. Ignored words don't count;
+// known-after-reveal counts as known, since it predicts the next click.
+function bandPUnknown(words, decisions) {
+	const seen = new Array(BAND_PRIOR.length).fill(0);
+	const unknown = new Array(BAND_PRIOR.length).fill(0);
+	for (const w of words) {
+		const d = decisions[w.word];
+		if (!d || d.s === 'ignored') continue;
+		seen[w.band]++;
+		if (d.s === 'unknown') unknown[w.band]++;
+	}
+	return BAND_PRIOR.map(
+		(p0, b) => (unknown[b] + p0 * PRIOR_STRENGTH) / (seen[b] + PRIOR_STRENGTH)
+	);
 }
 
 // Weighted draw without replacement over the undecided rest of the pool.
 function pickNext(words, decisions, rand = Math.random) {
+	const p = bandPUnknown(words, decisions);
 	let total = 0;
-	for (const w of words) if (!decisions[w.word]) total += w.w;
+	for (const w of words) if (!decisions[w.word]) total += w.fw * p[w.band];
 	if (total === 0) return null;
 	let r = rand() * total;
 	for (const w of words) {
 		if (decisions[w.word]) continue;
-		r -= w.w;
+		r -= w.fw * p[w.band];
 		if (r <= 0) return w;
 	}
 	// float rounding tail: return the last undecided word
@@ -31243,7 +31292,7 @@ function pickNext(words, decisions, rand = Math.random) {
 }
 
 if (typeof module !== 'undefined') {
-	module.exports = { WEIGHT_EXP, weight, parseData, pickNext };
+	module.exports = { FREQ_EXP, BAND_EDGES, BAND_PRIOR, PRIOR_STRENGTH, bandOf, parseData, bandPUnknown, pickNext };
 }
 
 const STORE_KEY = 'word-screener-v1';
@@ -31442,6 +31491,7 @@ function renderStats() {
 	const known = ds.filter((d) => d.s === 'known').length;
 	const ignored = ds.filter((d) => d.s === 'ignored').length;
 	const peeked = ds.filter((d) => d.r).length;
+	renderBands();
 	$('stats').innerHTML = `
 		<tr><td>Pool</td><td>${total.toLocaleString()} words (Pknown ≥ 0.90)</td></tr>
 		<tr><td>Screened</td><td>${done.toLocaleString()} (${((done / total) * 100).toFixed(1)}%)</td></tr>
@@ -31450,6 +31500,29 @@ function renderStats() {
 		<tr><td>Ignored</td><td>${ignored.toLocaleString()}</td></tr>
 		<tr><td>Revealed before deciding</td><td>${peeked.toLocaleString()}</td></tr>
 		<tr><td>Text coverage of screened words</td><td>${((freqDone / freqTotal) * 100).toFixed(2)}%</td></tr>`;
+}
+
+const BAND_LABELS = ['< 2.0', '2.0–2.5', '2.5–3.0', '3.0–3.5', '3.5–4.0', '4.0–4.5', '4.5–5.0', '≥ 5.0'];
+
+// per-band screening stats and the P(unknown) estimate driving the draw
+function renderBands() {
+	const pu = bandPUnknown(words, state.decisions);
+	const poolN = new Array(BAND_LABELS.length).fill(0);
+	const seen = new Array(BAND_LABELS.length).fill(0);
+	const unknown = new Array(BAND_LABELS.length).fill(0);
+	for (const w of words) {
+		poolN[w.band]++;
+		const d = state.decisions[w.word];
+		if (!d || d.s === 'ignored') continue;
+		seen[w.band]++;
+		if (d.s === 'unknown') unknown[w.band]++;
+	}
+	$('bands').innerHTML =
+		'<tr><th>Zipf band</th><th>Words</th><th>Screened</th><th>Unknown</th><th>est. P(unknown)</th></tr>' +
+		BAND_LABELS.map((label, b) =>
+			`<tr><td>${label}</td><td>${poolN[b].toLocaleString()}</td><td>${seen[b].toLocaleString()}</td>` +
+			`<td>${unknown[b].toLocaleString()}</td><td>${(pu[b] * 100).toFixed(1)}%</td></tr>`
+		).join('');
 }
 
 function exportState() {

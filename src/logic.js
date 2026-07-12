@@ -1,11 +1,28 @@
 // Pure logic, shared between the built page and test.js.
+//
+// Adaptive draw: a word's probability is proportional to
+//   frequency^FREQ_EXP × P(unknown)
+// i.e. the expected value of showing it (how often the user will encounter
+// the word, times how likely it is to be a gap), with an extra bias toward
+// frequent words. P(unknown) is estimated per frequency band from the user's
+// own answers, so the draw order calibrates itself to their level.
 
-// Draw order: probability proportional to frequency^WEIGHT_EXP.
-// 1.0 = true frequency (top words dominate early), 0 = uniform shuffle.
-const WEIGHT_EXP = 0.5;
+// 1.0 = plain expected value. Raising it finds high-frequency gaps sooner at
+// the cost of fewer total finds per session; 1.5 noticeably starves sessions.
+const FREQ_EXP = 1.25;
 
-function weight(zipf) {
-	return Math.pow(10, zipf * WEIGHT_EXP);
+// band boundaries on the Zipf scale; band 0 is zipf < 2, band 7 is zipf >= 5
+const BAND_EDGES = [2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+// prior P(unknown) per band: a typical intermediate learner (logistic around
+// Zipf 3.5). Only shapes the cold start — fades after PRIOR_STRENGTH answers.
+const BAND_PRIOR = [0.98, 0.94, 0.84, 0.64, 0.36, 0.16, 0.06, 0.012];
+const PRIOR_STRENGTH = 20;
+
+function bandOf(zipf) {
+	let b = 0;
+	while (b < BAND_EDGES.length && zipf >= BAND_EDGES[b]) b++;
+	return b;
 }
 
 // One entry per line: "word zipf", pre-sorted by zipf descending.
@@ -16,19 +33,36 @@ function parseData(text) {
 		.map((line) => {
 			const i = line.lastIndexOf(' ');
 			const zipf = Number(line.slice(i + 1));
-			return { word: line.slice(0, i), zipf, w: weight(zipf) };
+			return { word: line.slice(0, i), zipf, band: bandOf(zipf), fw: Math.pow(10, zipf * FREQ_EXP) };
 		});
+}
+
+// Smoothed share of "unknown" answers per band. Ignored words don't count;
+// known-after-reveal counts as known, since it predicts the next click.
+function bandPUnknown(words, decisions) {
+	const seen = new Array(BAND_PRIOR.length).fill(0);
+	const unknown = new Array(BAND_PRIOR.length).fill(0);
+	for (const w of words) {
+		const d = decisions[w.word];
+		if (!d || d.s === 'ignored') continue;
+		seen[w.band]++;
+		if (d.s === 'unknown') unknown[w.band]++;
+	}
+	return BAND_PRIOR.map(
+		(p0, b) => (unknown[b] + p0 * PRIOR_STRENGTH) / (seen[b] + PRIOR_STRENGTH)
+	);
 }
 
 // Weighted draw without replacement over the undecided rest of the pool.
 function pickNext(words, decisions, rand = Math.random) {
+	const p = bandPUnknown(words, decisions);
 	let total = 0;
-	for (const w of words) if (!decisions[w.word]) total += w.w;
+	for (const w of words) if (!decisions[w.word]) total += w.fw * p[w.band];
 	if (total === 0) return null;
 	let r = rand() * total;
 	for (const w of words) {
 		if (decisions[w.word]) continue;
-		r -= w.w;
+		r -= w.fw * p[w.band];
 		if (r <= 0) return w;
 	}
 	// float rounding tail: return the last undecided word
@@ -39,5 +73,5 @@ function pickNext(words, decisions, rand = Math.random) {
 }
 
 if (typeof module !== 'undefined') {
-	module.exports = { WEIGHT_EXP, weight, parseData, pickNext };
+	module.exports = { FREQ_EXP, BAND_EDGES, BAND_PRIOR, PRIOR_STRENGTH, bandOf, parseData, bandPUnknown, pickNext };
 }

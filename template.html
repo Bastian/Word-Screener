@@ -70,9 +70,11 @@
 	ul.words .peeked { color: var(--accent); }
 	details { margin-bottom: 2rem; }
 	summary { cursor: pointer; color: var(--muted); margin-bottom: 0.5rem; }
-	table#stats { border-collapse: collapse; margin: 1.25rem 0; }
-	table#stats td { padding: 0.35rem 1.5rem 0.35rem 0; color: var(--muted); }
-	table#stats td:last-child { color: var(--text); }
+	table#stats, table#bands { border-collapse: collapse; margin: 1.25rem 0; }
+	table#stats td, table#bands td, table#bands th { padding: 0.35rem 1.5rem 0.35rem 0; color: var(--muted); }
+	table#stats td:last-child, table#bands td:last-child { color: var(--text); }
+	table#bands th { text-align: left; font-weight: 600; }
+	h2 { font-size: 1rem; margin: 1.5rem 0 0; }
 	.danger { border-color: var(--red) !important; color: var(--red) !important; }
 	label.filebtn { display: inline-block; }
 	label.filebtn input { display: none; }
@@ -120,6 +122,19 @@
 
 <main id="view-data" hidden>
 	<table id="stats"></table>
+	<h2>Frequency bands</h2>
+	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
+		Words are drawn with probability proportional to frequency<sup>1.25</sup> ×
+		estimated chance that <em>you</em> don’t know them. The estimate below starts
+		from a typical-learner prior and is updated by your answers per band.
+	</p>
+	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
+		Zipf measures how common a word is: one point = 10× more frequent.
+		Zipf&nbsp;5 ≈ 100× per million words (<em>water</em>), Zipf&nbsp;4 ≈ 10×
+		per million (<em>jewelry</em>), Zipf&nbsp;3 ≈ 1× per million
+		(<em>armpit</em>), Zipf&nbsp;2 ≈ once per 10&nbsp;million (<em>osmosis</em>).
+	</p>
+	<table id="bands"></table>
 	<div class="actions">
 		<button id="btn-export">Export backup</button>
 		<label class="filebtn actions"><button onclick="this.parentNode.querySelector('input').click()">Import backup</button><input type="file" id="import-file" accept="application/json"></label>
@@ -127,7 +142,7 @@
 	</div>
 	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
 		Progress lives in this browser’s localStorage — use export/import to move it
-		between devices. Draw order is random, weighted by frequency.
+		between devices.
 	</p>
 	<p style="color: var(--muted); font-size: 0.85rem; line-height: 1.5;">
 		Word pool (words with Pknown ≥ 0.90, incl. SUBTLEX-US Zipf frequencies):

@@ -26,8 +26,9 @@ them from the list of unknown words.
 The pool contains words that at least 90% of native speakers know, which comes
 out to 31,061 lemmas (words).
 
-Words are shown at random but weighted by frequency, i.e. words that are more
-frequent are much more likely to be shown than words with a low frequency.
+Words are shown in a random order that favors frequent words and adapts to your
+level: the more words you rate, the more the selection focuses on the frequency
+range where your gaps are.
 
 For those who are interested in more details, the process of how the word pool
 is built and in which order words are shown is described at the end of this
@@ -71,21 +72,29 @@ offline.
 
 ### Draw order
 
-Words are drawn randomly and without replacement, with probability
-proportional to `frequency^0.5` (equal to `10^(zipf/2)`).
+Words are drawn randomly and without replacement, with probability proportional
+to `frequency^1.25 × P(unknown)`. Without the exponent this is the expected
+value of showing a word: how often you will encounter it in real life, times how
+likely it is to be a gap in your vocabulary. The exponent adds a deliberate
+extra bias toward frequent words: it finds the most valuable (high-frequency)
+gaps noticeably sooner, at the cost of somewhat fewer total finds per session.
 
-The square root is a deliberate compromise between two bad extremes. Drawing
-by raw frequency would make the first sessions a monotonous parade of trivial
-words. A uniform shuffle would ignore that an unknown _frequent_ word is the
-most valuable find there is. The exponent 0.5 halves distances on the
-log-frequency scale: a word that occurs 100× more often is only 10× more
-likely to be drawn.
+`P(unknown)` is estimated from your own ratings. The pool is split into eight
+frequency bands (half-Zipf steps, from < 2.0 to >= 5.0), and for each band the
+tool tracks the share of screened words you marked "Don't know". The estimate is
+smoothed with a prior worth 20 ratings per band that assumes a typical
+intermediate learner (almost everything above Zipf 4.5 known, almost everything
+below Zipf 2.5 unknown), so the draw behaves sensibly before it knows anything
+about you. After ~20 ratings in a band, your data dominates. Ignored words are
+excluded, and "revealed the meaning, then rated Know" counts as known.
 
-In practice, this plays out as follows: roughly half of the first 100 draws
-are everyday words (Zipf >= 4) with rarer words sprinkled in between, and the
-mix shifts gradually toward the rare end as the frequent words get used up. A
-mid-frequency word like _apron_ (Zipf 3.4) typically appears around draw
-10,000-12,000 but can just as well show up within the first 1,000.
+The result is self-calibrating: a beginner keeps seeing frequent words, because
+those are their most valuable gaps, while an advanced user's ratings quickly
+push the frequent bands' estimates toward zero and the draws migrate into the
+mid- and low-frequency zones where their gaps actually live. No band is ever
+abandoned entirely: the estimates stay above zero.
+
+The per-band statistics driving the draw are shown on the Data tab.
 
 ### Meaning lookup
 
