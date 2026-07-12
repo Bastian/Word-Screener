@@ -2,6 +2,8 @@
 
 ![Landing page](.github/screenshot.png)
 
+<https://bastian.github.io/Word-Screener>
+
 A simple web-app to find words missing in your English vocabulary. It's intended
 for users who are non-native English speakers but already have a good
 understanding of the language.
