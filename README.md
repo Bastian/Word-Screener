@@ -24,7 +24,7 @@ from the list of unknown words.
 ### What words are included?
 
 The pool contains words that at least 90% of native speakers know, which comes
-out to 31,061 lemmas (words).
+out to 31,011 lemmas (words).
 
 Words are shown in a random order that favors frequent words and adapts to your
 level: the more words you rate, the more the selection focuses on the frequency
@@ -66,9 +66,10 @@ variants like _TRUE_/_true_), keeps the word/pknown/zipf columns, and writes the
 full 61,853-lemma list to `words.csv` (including words below the prevalence
 cutoff).
 
-`build.js` then embeds only words with `pknown >= 0.90` (31,061) into
-`index.html`. The result is a single self-contained HTML file that works
-offline.
+`build.js` then embeds only words with `pknown >= 0.90` into `index.html`, minus
+a small curated exclusion list ([`excluded-words.txt`](excluded-words.txt):
+tokenization artifacts, misspellings, person names, non-genericized brands). The
+result is a single self-contained HTML file that works offline.
 
 ### Draw order
 
