@@ -25,6 +25,13 @@ function bandOf(zipf) {
 	return b;
 }
 
+// Decisions are stored in a plain object keyed by word, but the pool contains
+// words like "constructor" that collide with Object.prototype properties —
+// always look up decisions through this guard, never by direct indexing.
+function decisionOf(decisions, word) {
+	return Object.hasOwn(decisions, word) ? decisions[word] : undefined;
+}
+
 // One entry per line: "word zipf", pre-sorted by zipf descending.
 function parseData(text) {
 	return text
@@ -43,7 +50,7 @@ function bandPUnknown(words, decisions) {
 	const seen = new Array(BAND_PRIOR.length).fill(0);
 	const unknown = new Array(BAND_PRIOR.length).fill(0);
 	for (const w of words) {
-		const d = decisions[w.word];
+		const d = decisionOf(decisions, w.word);
 		if (!d || d.s === 'ignored') continue;
 		seen[w.band]++;
 		if (d.s === 'unknown') unknown[w.band]++;
@@ -57,21 +64,21 @@ function bandPUnknown(words, decisions) {
 function pickNext(words, decisions, rand = Math.random) {
 	const p = bandPUnknown(words, decisions);
 	let total = 0;
-	for (const w of words) if (!decisions[w.word]) total += w.fw * p[w.band];
+	for (const w of words) if (!decisionOf(decisions, w.word)) total += w.fw * p[w.band];
 	if (total === 0) return null;
 	let r = rand() * total;
 	for (const w of words) {
-		if (decisions[w.word]) continue;
+		if (decisionOf(decisions, w.word)) continue;
 		r -= w.fw * p[w.band];
 		if (r <= 0) return w;
 	}
 	// float rounding tail: return the last undecided word
 	for (let i = words.length - 1; i >= 0; i--) {
-		if (!decisions[words[i].word]) return words[i];
+		if (!decisionOf(decisions, words[i].word)) return words[i];
 	}
 	return null;
 }
 
 if (typeof module !== 'undefined') {
-	module.exports = { FREQ_EXP, BAND_EDGES, BAND_PRIOR, PRIOR_STRENGTH, bandOf, parseData, bandPUnknown, pickNext };
+	module.exports = { FREQ_EXP, BAND_EDGES, BAND_PRIOR, PRIOR_STRENGTH, bandOf, decisionOf, parseData, bandPUnknown, pickNext };
 }

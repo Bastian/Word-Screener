@@ -189,7 +189,7 @@ function renderStats() {
 	for (const w of words) {
 		const f = Math.pow(10, w.zipf);
 		freqTotal += f;
-		if (state.decisions[w.word]) freqDone += f;
+		if (decisionOf(state.decisions, w.word)) freqDone += f;
 	}
 	const known = ds.filter((d) => d.s === 'known').length;
 	const ignored = ds.filter((d) => d.s === 'ignored').length;
@@ -215,7 +215,7 @@ function renderBands() {
 	const unknown = new Array(BAND_LABELS.length).fill(0);
 	for (const w of words) {
 		poolN[w.band]++;
-		const d = state.decisions[w.word];
+		const d = decisionOf(state.decisions, w.word);
 		if (!d || d.s === 'ignored') continue;
 		seen[w.band]++;
 		if (d.s === 'unknown') unknown[w.band]++;

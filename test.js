@@ -72,4 +72,11 @@ assert.equal(pickNext(ab, known30, () => 0.6).word, 'bb');
 assert.equal(pickNext(ac, { aaa: { s: 'known' } }, () => 0).word, 'ccc');
 assert.equal(pickNext(ac, { aaa: { s: 'known' }, ccc: { s: 'unknown' } }, () => 0), null);
 
+// --- pool words colliding with Object.prototype ("constructor" is in the pool) ---
+const proto = parseData('constructor 1.8\nzzz 1.3');
+p = bandPUnknown(proto, {});
+BAND_PRIOR.forEach((p0, b) => assert.ok(Math.abs(p[b] - p0) < 1e-12, `band ${b}: phantom answer`));
+assert.equal(pickNext(proto, {}, () => 0).word, 'constructor'); // drawable, not "already decided"
+assert.equal(pickNext(proto, { constructor: { s: 'known' }, zzz: { s: 'known' } }, () => 0), null);
+
 console.log('all tests passed');
