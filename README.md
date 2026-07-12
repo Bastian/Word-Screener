@@ -16,10 +16,10 @@ The website shows you one word at a time and asks you to rate it as either
 "Don't know" or "Know". Whenever a word is marked as "Don't know", it is
 collected into a list of unknown words.
 
-What you do with this list is up to you. The intended use-case (how I do it)
-is transferring these words into a flashcard app (e.g., Anki). The website
-allows you to mark words in the unknown list as "transferred", which will remove
-them from the list of unknown words.
+What you do with this list is up to you. The intended use-case (how I do it) is
+transferring these words into a flashcard app (e.g., Anki). The website allows
+you to mark words in the unknown list as "transferred", which will remove them
+from the list of unknown words.
 
 ### What words are included?
 
@@ -50,15 +50,15 @@ You can stop reading here if you are not interested in the technical details.
 
 ### Data source
 
-The word pool is built from the
-[word prevalence norms for 62,000 English lemmas][word-prevalence-norms] by
-Brysbaert, Mandera, McCormick & Keuleers (2019). In a crowdsourced study with
-over 220,000 participants, they measured **word prevalence** for ~62,000 English
-lemmas: the share of native speakers who know a word (`pknown`). The published
-dataset also includes each word's **Zipf frequency** from the SUBTLEX-US
-subtitle corpus: `zipf = log10(occurrences per billion words)`, so Zipf 4 means
-roughly 10 occurrences per million words (everyday vocabulary) and Zipf 2 means
-0.1 per million (rare).
+The word pool is built from the [word prevalence norms for 62,000 English
+lemmas][word-prevalence-norms] by Brysbaert, Mandera, McCormick & Keuleers
+(2019). In a crowdsourced study with over 220,000 participants, they measured
+**word prevalence** for ~62,000 English lemmas: the share of native speakers who
+know a word (`pknown`). The published dataset also includes each word's **Zipf
+frequency** from the SUBTLEX-US subtitle corpus:
+`zipf = log10(occurrences per billion words)`, so Zipf 4 means roughly 10
+occurrences per million words (everyday vocabulary) and Zipf 2 means 0.1 per
+million (rare).
 
 `build_dataset.py` downloads the dataset from
 [osf.io/g4xrt](https://osf.io/g4xrt/), lowercases the lemmas (deduplicating case
@@ -121,13 +121,13 @@ JSON object:
 
 `s` is the rating (`known` / `unknown` / `ignored`), `t` the timestamp, `r`
 marks that the meaning was revealed before deciding, and `tr` marks an unknown
-word as transferred. The export/import feature on the Data tab reads and
-writes exactly this object.
+word as transferred. The export/import feature on the Data tab reads and writes
+exactly this object.
 
 ## Development
 
-Everything is plain HTML/JS with no dependencies; `index.html` is generated
-from `template.html`, the scripts in `src/`, and `words.csv`:
+Everything is plain HTML/JS with no dependencies; `index.html` is generated from
+`template.html`, the scripts in `src/`, and `words.csv`:
 
 ```sh
 node build.js # words.csv + template.html + src/*.js -> index.html
@@ -145,14 +145,14 @@ Adjust `PKNOWN_MIN` in `build.js` if you want a stricter or looser pool.
 ## License
 
 - **Code**: [MIT](LICENSE).
-- **Data** (`words.csv` and the dataset embedded in `index.html`): adapted
-  from [Word prevalence norms for 62,000 English lemmas][word-prevalence-norms]
-  by Marc Brysbaert, Paweł Mandera, Samantha F. McCormick & Emmanuel Keuleers,
+- **Data** (`words.csv` and the dataset embedded in `index.html`): adapted from
+  [Word prevalence norms for 62,000 English lemmas][word-prevalence-norms] by
+  Marc Brysbaert, Paweł Mandera, Samantha F. McCormick & Emmanuel Keuleers,
   retrieved from [osf.io/g4xrt](https://osf.io/g4xrt/), licensed
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
   Changes: lowercased and case-deduplicated, reduced to the word/Pknown/Zipf
   columns, sorted by frequency; the copy embedded in `index.html` is
-  additionally filtered to Pknown ≥ 0.90. The adapted data is likewise
-  CC BY-NC-SA 4.0.
+  additionally filtered to Pknown ≥ 0.90. The adapted data is likewise CC
+  BY-NC-SA 4.0.
 
 [word-prevalence-norms]: https://doi.org/10.3758/s13428-018-1077-9
